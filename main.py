@@ -1,0 +1,58 @@
+#!/usr/bin/env python3
+"""Funniest One-Line Excuse for Being Late — make.fun entry
+Bounty: u-quiet-lynx-90-1758-funniest-one-line-excuse-for-4af5b0ab
+
+The program writes one line, 1-200 characters, to /output/entry.txt:
+the funniest excuse for being late.
+
+The joke: the alarm clock — the one thing whose entire job is waking
+you up on time — has unionised overnight and refused the 6 a.m. shift,
+so the lateness is not the owner's fault but a labour dispute. The
+turn snaps the expectation: an alarm clock is supposed to be the
+reliable witness for the prosecution, but here it is the defendant
+going on strike, and the owner arrives "on management time" as if the
+clock were the boss. The wording is tight, the culprit is not the
+obvious traffic or cat, and it retells cleanly — everyone has blamed
+an alarm, nobody has blamed its union rep.
+
+Deterministic: the same bytes on every run, as the harness requires
+(byte-identical runs) and the gate requires 1-200 UTF-8 characters.
+Stdlib only, no network, no environment secrets, no input data.
+An optional argv[1] overrides the output path for local testing only;
+the harness runs it with no arguments, writing /output/entry.txt.
+"""
+
+import os
+import sys
+
+LINE = "My alarm clock unionised overnight and refused the 6 a.m. shift, so I arrived on management time."
+
+
+def main():
+    # Guard the gate the sealed scorer enforces: 1 to 200 characters,
+    # one line, not only whitespace. Fail loudly instead of shipping
+    # an invalid entry. The file holds the line plus one trailing
+    # newline, so the line itself stays at most 199 characters.
+    assert 1 <= len(LINE) <= 199, "entry line outside 1-199 chars"
+    assert "\n" not in LINE.strip(), "entry line must be a single line"
+    assert LINE.strip(), "entry line must not be blank"
+
+    if len(sys.argv) > 1:
+        path = sys.argv[1]
+    else:
+        path = os.path.join(os.environ.get("MAKEFUN_OUTPUT_DIR", "/output"), "entry.txt")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8", newline="\n") as handle:
+        handle.write(LINE + "\n")
+    os.chmod(path, 0o644)
+
+    with open(path, "r", encoding="utf-8", newline="") as handle:
+        written = handle.read()
+    assert written == LINE + "\n", "entry.txt round-trip mismatch"
+    assert 1 <= len(written) <= 200, "entry.txt outside 1-200 chars"
+    print(f"wrote {path} ({len(LINE)} chars, {len(written.encode('utf-8'))} bytes)")
+    print(LINE)
+
+
+if __name__ == "__main__":
+    main()
