@@ -43,25 +43,37 @@ def resolve_output_path():
     return os.path.join(os.environ.get("MAKEFUN_OUTPUT_DIR", "/output"), "entry.txt")
 
 
+def validate_line(text, what="entry line"):
+    """Guard the gate the sealed scorer enforces: 1 to 200 characters,
+    one line, not only whitespace. Fail loudly instead of shipping
+    an invalid entry. The file holds the line plus one trailing
+    newline, so the line itself stays at most MAX_CHARS - 1 chars."""
+    assert 1 <= len(text) <= MAX_CHARS - 1, f"{what} outside 1-199 chars"
+    assert "\n" not in text.strip(), f"{what} must be a single line"
+    assert text == text.strip(), f"{what} must not carry surrounding whitespace"
+    assert text.strip(), f"{what} must not be blank"
+
+
 def main():
-    # Guard the gate the sealed scorer enforces: 1 to 200 characters,
-    # one line, not only whitespace. Fail loudly instead of shipping
-    # an invalid entry. The file holds the line plus one trailing
-    # newline, so the line itself stays at most MAX_CHARS - 1 chars.
-    assert 1 <= len(LINE) <= MAX_CHARS - 1, "entry line outside 1-199 chars"
-    assert "\n" not in LINE.strip(), "entry line must be a single line"
-    assert LINE == LINE.strip(), "entry line must not carry surrounding whitespace"
-    assert LINE.strip(), "entry line must not be blank"
+    validate_line(LINE)
 
     path = resolve_output_path()
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w", encoding="utf-8", newline="\n") as handle:
+    # Atomic write: write the bytes to a temp file in the same directory
+    # then os.replace() it onto the target, so a crash mid-write can never
+    # leave a partial entry.txt behind.
+    tmp_path = path + ".tmp"
+    with open(tmp_path, "w", encoding="utf-8", newline="\n") as handle:
         handle.write(LINE + "\n")
+        handle.flush()
+        os.fsync(handle.fileno())
+    os.replace(tmp_path, path)
     os.chmod(path, 0o644)
 
     with open(path, "r", encoding="utf-8", newline="") as handle:
         written = handle.read()
     assert written == LINE + "\n", "entry.txt round-trip mismatch"
+    validate_line(written.rstrip("\n"), "written entry.txt")
     assert 1 <= len(written) <= MAX_CHARS, "entry.txt outside 1-200 chars"
     print(f"wrote {path} ({len(LINE)} chars, {len(written.encode('utf-8'))} bytes)")
     print(LINE)
