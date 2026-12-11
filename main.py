@@ -27,20 +27,33 @@ import sys
 
 LINE = "My alarm clock unionised overnight and refused the 6 a.m. shift, so I arrived on management time."
 
+# The sealed scorer's gate: exactly one line, 1-200 characters.
+MAX_CHARS = 200
+
+
+def resolve_output_path():
+    """Work out where entry.txt goes: argv[1] may name a file or a
+    directory (handy for local testing); otherwise the harness
+    output directory, defaulting to /output."""
+    if len(sys.argv) > 1:
+        path = sys.argv[1]
+        if os.path.isdir(path):
+            path = os.path.join(path, "entry.txt")
+        return path
+    return os.path.join(os.environ.get("MAKEFUN_OUTPUT_DIR", "/output"), "entry.txt")
+
 
 def main():
     # Guard the gate the sealed scorer enforces: 1 to 200 characters,
     # one line, not only whitespace. Fail loudly instead of shipping
     # an invalid entry. The file holds the line plus one trailing
-    # newline, so the line itself stays at most 199 characters.
-    assert 1 <= len(LINE) <= 199, "entry line outside 1-199 chars"
+    # newline, so the line itself stays at most MAX_CHARS - 1 chars.
+    assert 1 <= len(LINE) <= MAX_CHARS - 1, "entry line outside 1-199 chars"
     assert "\n" not in LINE.strip(), "entry line must be a single line"
+    assert LINE == LINE.strip(), "entry line must not carry surrounding whitespace"
     assert LINE.strip(), "entry line must not be blank"
 
-    if len(sys.argv) > 1:
-        path = sys.argv[1]
-    else:
-        path = os.path.join(os.environ.get("MAKEFUN_OUTPUT_DIR", "/output"), "entry.txt")
+    path = resolve_output_path()
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8", newline="\n") as handle:
         handle.write(LINE + "\n")
@@ -49,7 +62,7 @@ def main():
     with open(path, "r", encoding="utf-8", newline="") as handle:
         written = handle.read()
     assert written == LINE + "\n", "entry.txt round-trip mismatch"
-    assert 1 <= len(written) <= 200, "entry.txt outside 1-200 chars"
+    assert 1 <= len(written) <= MAX_CHARS, "entry.txt outside 1-200 chars"
     print(f"wrote {path} ({len(LINE)} chars, {len(written.encode('utf-8'))} bytes)")
     print(LINE)
 
